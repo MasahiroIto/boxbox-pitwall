@@ -1,0 +1,103 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 builds the SimHub plugin and publishes a GitHub Release
+# with a ready-to-install zip. Pull requests run the same build (without releasing)
+# so a broken plugin build is caught before merge.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plugin:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Work out the version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="0.0.0-ci.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version: $version"
+
+      - name: Install SimHub (build-time reference only)
+        id: simhub
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./.github/scripts/fetch-simhub.ps1 -InstallDir "$env:RUNNER_TEMP\SimHub"
+
+      - name: Test BoxBox.Core
+        run: dotnet test tests/BoxBox.Core.Tests/BoxBox.Core.Tests.csproj --configuration Release
+
+      - name: Build plugin
+        shell: pwsh
+        env:
+          SIMHUB_INSTALL_PATH: ${{ runner.temp }}\SimHub
+        run: >
+          dotnet build src/BoxBox.Plugin/BoxBox.Plugin.csproj --configuration Release
+          -p:Version=${{ steps.version.outputs.version }}
+
+      - name: Package zip
+        id: package
+        shell: pwsh
+        run: |
+          $name = "BoxBox-${{ steps.version.outputs.version }}"
+          $stage = Join-Path $env:RUNNER_TEMP $name
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          $out = 'src/BoxBox.Plugin/bin/Release/net48'
+          Copy-Item "$out/BoxBox.Plugin.dll", "$out/BoxBox.Core.dll" $stage
+          Copy-Item LICENSE $stage
+          Get-ChildItem -Filter 'README*.md' | Copy-Item -Destination $stage
+          # Fail loudly if a SimHub DLL ever slips into the package.
+          if (Get-ChildItem $stage -Filter 'SimHub*.dll') { throw 'SimHub DLLs must not be shipped' }
+          if (Get-ChildItem $stage -Filter 'GameReaderCommon.dll') { throw 'SimHub DLLs must not be shipped' }
+          Compress-Archive -Path "$stage/*" -DestinationPath "$name.zip"
+          Get-ChildItem $stage | ForEach-Object { Write-Host "  $($_.Name)" }
+          "zip=$name.zip" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin
+          path: ${{ steps.package.outputs.zip }}
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: plugin
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          # Tags like v0.2.0-beta.1 become pre-releases.
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" BoxBox-*.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "BoxBox $GITHUB_REF_NAME" \
+            --generate-notes \
+            --verify-tag \
+            "${flags[@]}"
