@@ -15,6 +15,12 @@ namespace BoxBox.Core.Timing
         public string TeamName { get; set; } = "";
         public TyreType Tyre { get; set; }
 
+        /// <summary>Letter for the tyre badge (W, S, M, H...), empty when unknown.</summary>
+        public string TyreLetter { get; set; } = "";
+
+        /// <summary>Car manufacturer, for example "Ferrari".</summary>
+        public string Make { get; set; } = "";
+
         public string GapText { get; set; } = "";
         public string IntervalText { get; set; } = "";
         public double? IntervalSec { get; set; }
@@ -92,7 +98,9 @@ namespace BoxBox.Core.Timing
                     ClassPosition = car.ClassPosition,
                     Number = car.Number,
                     TeamName = string.IsNullOrEmpty(car.TeamName) ? car.DriverName : car.TeamName,
-                    Tyre = car.Tyre,
+                    Tyre = car.Tyre != TyreType.Unknown ? car.Tyre : CarInfo.TyreTypeOf(car.TyreCompound),
+                    TyreLetter = CarInfo.TyreLetter(car.TyreCompound),
+                    Make = CarInfo.Make(car.CarName),
                     LastLapText = Formatting.LapTime(car.LastLapSec),
                     BestLapText = Formatting.LapTime(car.BestLapSec),
                     IsClassBest = car.BestLapSec > 0 && !double.IsNaN(classBest) && Math.Abs(car.BestLapSec!.Value - classBest) < 0.0005,

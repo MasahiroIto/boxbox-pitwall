@@ -51,6 +51,19 @@ namespace BoxBox.Plugin.UI
             };
             panel.Children.Add(openOnStart);
 
+            var mirror = new CheckBox
+            {
+                Content = "コースマップを左右反転する(実際のコースと鏡写しに見えるとき)",
+                IsChecked = plugin.Settings.MirrorMap,
+                Margin = new Thickness(0, 8, 0, 0),
+            };
+            mirror.Click += (s, e) =>
+            {
+                plugin.Settings.MirrorMap = mirror.IsChecked == true;
+                plugin.SaveSettings();
+            };
+            panel.Children.Add(mirror);
+
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 16, 0, 0) };
             var open = new Button { Content = "ピットウォールを開く", Padding = new Thickness(16, 6, 16, 6) };
             open.Click += (s, e) => plugin.OpenWindow();
