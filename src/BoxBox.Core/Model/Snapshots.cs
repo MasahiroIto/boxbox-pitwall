@@ -43,6 +43,27 @@ namespace BoxBox.Core.Model
         public bool InPitLane { get; set; }
         public bool IsPlayer { get; set; }
         public TyreType Tyre { get; set; }
+
+        /// <summary>Compound name as the sim gives it ("Hard", "Wet", "Soft"...), empty when unknown.</summary>
+        public string TyreCompound { get; set; } = "";
+
+        /// <summary>Car model name, for example "Ferrari 296 GT3".</summary>
+        public string CarName { get; set; } = "";
+    }
+
+    /// <summary>The flag shown to the player, most important one only.</summary>
+    public enum FlagState
+    {
+        None,
+        Green,
+        Blue,
+        White,
+        Yellow,
+        Debris,
+        FullCourseYellow,
+        Black,
+        Red,
+        Checkered,
     }
 
     /// <summary>Everything the pitwall needs from one sim update.</summary>
@@ -50,6 +71,27 @@ namespace BoxBox.Core.Model
     {
         public string SimName { get; set; } = "";
         public string TrackName { get; set; } = "";
+
+        /// <summary>Track id including the layout, used as the key of the saved track map.</summary>
+        public string TrackId { get; set; } = "";
+
+        /// <summary>Total race laps for a lap-limited session, otherwise null.</summary>
+        public int? TotalLaps { get; set; }
+
+        /// <summary>Fuel tank size in litres, when the sim gives it.</summary>
+        public double? TankCapacityLiters { get; set; }
+
+        public FlagState Flag { get; set; }
+
+        /// <summary>Incident points of the player (iRacing only).</summary>
+        public int? PlayerIncidents { get; set; }
+
+        /// <summary>Incident points of the player's team (iRacing team races).</summary>
+        public int? TeamIncidents { get; set; }
+
+        /// <summary>Player position in a flat 2D frame for drawing the track map; null when unknown.</summary>
+        public double? PlayerMapX { get; set; }
+        public double? PlayerMapY { get; set; }
 
         /// <summary>Session clock in seconds since the session started.</summary>
         public double SessionTimeSec { get; set; }

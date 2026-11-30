@@ -20,30 +20,50 @@ namespace BoxBox.Plugin.UI
     {
         private static readonly GridLength[] Columns =
         {
-            new GridLength(48), new GridLength(56), new GridLength(44), new GridLength(1, GridUnitType.Star),
+            new GridLength(48), new GridLength(56), new GridLength(44), new GridLength(130), new GridLength(1, GridUnitType.Star),
             new GridLength(96), new GridLength(80), new GridLength(96), new GridLength(96), new GridLength(84),
         };
 
         private readonly Func<PitwallState> _state;
+        private readonly Func<bool> _mirrorMap;
         private readonly DispatcherTimer _timer;
 
         private readonly TextBlock _remaining = Theme.Number("—", 30);
         private readonly TextBlock _lap = Theme.Number("—", 30);
         private readonly TextBlock _simTime = Theme.Number("—", 30);
         private readonly TextBlock _localTime = Theme.Number("—", 30);
+        private readonly TextBlock _incidents = Theme.Number("—", 30);
+        private readonly UIElement _incidentsItem;
         private readonly TextBlock _sim = Theme.Label("");
+        private readonly Border _flag = new Border { Width = 280 };
+        private readonly TextBlock _flagText = new TextBlock
+        {
+            FontFamily = Theme.Labels,
+            FontWeight = FontWeights.Bold,
+            FontSize = 26,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
         private readonly StackPanel _rows = new StackPanel();
+        private readonly TrackMapView _map = new TrackMapView();
 
         private readonly TextBlock _lapsLeft = Theme.Number("—", 56, Theme.Own);
         private readonly TextBlock _fuel = Theme.Number("—", 30);
         private readonly TextBlock _perLap = Theme.Number("—", 30);
-        private readonly TextBlock _toAdd = Theme.Number("—", 30);
+        private readonly TextBlock _addNow = Theme.Number("—", 30);
+        private readonly TextBlock _stops = Theme.Number("—", 30);
+        private readonly TextBlock _stintLaps = Theme.Number("—", 30);
+        private readonly TextBlock _window = Theme.Number("—", 30);
         private readonly TextBlock _toFinish = Theme.Number("—", 30);
+        private readonly TextBlock _totalToAdd = Theme.Number("—", 30);
         private readonly TextBlock _lapsToGo = Theme.Number("—", 30);
 
-        public PitwallWindow(Func<PitwallState> state)
+        public PitwallWindow(Func<PitwallState> state, Func<bool> mirrorMap)
         {
             _state = state;
+            _mirrorMap = mirrorMap;
+            _incidentsItem = HeaderItem("Inc", _incidents);
+            _flag.Child = _flagText;
             Title = "BoxBox";
             Background = Theme.Background;
             Foreground = Theme.Text;
@@ -59,9 +79,9 @@ namespace BoxBox.Plugin.UI
             DockPanel.SetDock(header, Dock.Top);
             root.Children.Add(header);
 
-            var fuel = BuildFuelPanel();
-            DockPanel.SetDock(fuel, Dock.Right);
-            root.Children.Add(fuel);
+            var side = BuildSidePanel();
+            DockPanel.SetDock(side, Dock.Right);
+            root.Children.Add(side);
 
             root.Children.Add(BuildTimingPanel());
             Content = root;
@@ -96,13 +116,19 @@ namespace BoxBox.Plugin.UI
 
         private UIElement BuildHeader()
         {
-            var bar = new StackPanel { Orientation = Orientation.Horizontal, Height = 56 };
-            bar.Children.Add(HeaderItem("Remaining", _remaining));
-            bar.Children.Add(HeaderItem("Lap", _lap));
-            bar.Children.Add(HeaderItem("Sim time", _simTime));
-            bar.Children.Add(HeaderItem("Local", _localTime));
+            var items = new StackPanel { Orientation = Orientation.Horizontal };
+            items.Children.Add(HeaderItem("Remaining", _remaining));
+            items.Children.Add(HeaderItem("Lap", _lap));
+            items.Children.Add(_incidentsItem);
+            items.Children.Add(HeaderItem("Sim time", _simTime));
+            items.Children.Add(HeaderItem("Local", _localTime));
             var simBox = new Border { Padding = new Thickness(24, 0, 24, 0), Child = _sim };
-            bar.Children.Add(simBox);
+            items.Children.Add(simBox);
+
+            var bar = new DockPanel { Height = 56, LastChildFill = true };
+            DockPanel.SetDock(_flag, Dock.Right);
+            bar.Children.Add(_flag);
+            bar.Children.Add(items);
             return new Border { BorderBrush = Theme.Rule, BorderThickness = new Thickness(0, 0, 0, 1), Child = bar };
         }
 
@@ -130,11 +156,11 @@ namespace BoxBox.Plugin.UI
             panel.Children.Add(title);
 
             var head = RowGrid();
-            string[] names = { "Pos", "No", "Tyre", "Team", "Gap", "Int", "Last", "Best", "Pit · Last" };
+            string[] names = { "Pos", "No", "Tyre", "Car", "Team", "Gap", "Int", "Last", "Best", "Pit · Last" };
             for (var i = 0; i < names.Length; i++)
             {
                 var t = Theme.Label(names[i], 14);
-                if (i >= 4) t.TextAlignment = TextAlignment.Right;
+                if (i >= 5) t.TextAlignment = TextAlignment.Right;
                 Grid.SetColumn(t, i);
                 head.Children.Add(t);
             }
@@ -158,31 +184,52 @@ namespace BoxBox.Plugin.UI
             return new Border { BorderBrush = Theme.Rule, BorderThickness = new Thickness(0, 0, 1, 0), Child = panel };
         }
 
+        /// <summary>Right column: track map on top, fuel and stint plan below.</summary>
+        private UIElement BuildSidePanel()
+        {
+            var side = new DockPanel { Width = 520 };
+            var fuel = BuildFuelPanel();
+            DockPanel.SetDock(fuel, Dock.Bottom);
+            side.Children.Add(fuel);
+
+            var mapTitle = SectionTitle("Track");
+            DockPanel.SetDock(mapTitle, Dock.Top);
+            side.Children.Add(mapTitle);
+            side.Children.Add(_map);
+            return side;
+        }
+
         private UIElement BuildFuelPanel()
         {
-            var panel = new StackPanel { Width = 400 };
-            panel.Children.Add(SectionTitle("Fuel"));
+            var panel = new StackPanel();
+            var title = SectionTitle("Fuel · Stint");
+            title.BorderThickness = new Thickness(0, 1, 0, 1);
+            panel.Children.Add(title);
 
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition());
-            for (var i = 0; i < 3; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (var i = 0; i < 5; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             AddCell(grid, 0, 0, "Laps left", _lapsLeft);
             AddCell(grid, 0, 1, "Laps to go", _lapsToGo);
             AddCell(grid, 1, 0, "Fuel", _fuel);
             AddCell(grid, 1, 1, "Per lap", _perLap);
-            AddCell(grid, 2, 0, "Add to finish", _toAdd);
-            AddCell(grid, 2, 1, "To finish", _toFinish);
+            AddCell(grid, 2, 0, "Add now", _addNow);
+            AddCell(grid, 2, 1, "Stops", _stops);
+            AddCell(grid, 3, 0, "Full tank", _stintLaps);
+            AddCell(grid, 3, 1, "Box window", _window);
+            AddCell(grid, 4, 0, "To finish", _toFinish);
+            AddCell(grid, 4, 1, "Total to add", _totalToAdd);
             panel.Children.Add(grid);
 
             var note = new TextBlock
             {
-                Text = "直近の周回の平均で計算。ピットレーンを通った周は除外",
+                Text = "直近の周回の平均で計算(ピット周は除外)。Add now はいま入った場合の給油量で、タンク容量が上限。Box window はその周の終わりにピットインすれば残りの回数で完走できる範囲",
                 Foreground = Theme.Dim,
                 FontSize = 13,
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(16, 10, 16, 10),
+                Margin = new Thickness(16, 8, 16, 8),
             };
             panel.Children.Add(note);
             return panel;
@@ -232,20 +279,64 @@ namespace BoxBox.Plugin.UI
             var inv = CultureInfo.InvariantCulture;
 
             _remaining.Text = Formatting.Clock(s.SessionTimeLeftSec);
-            _lap.Text = s.PlayerLap > 0 ? s.PlayerLap.ToString(inv) : "—";
+            _lap.Text = s.PlayerLap <= 0 ? "—"
+                : s.TotalLaps is int total ? s.PlayerLap.ToString(inv) + "/" + total.ToString(inv)
+                : s.PlayerLap.ToString(inv);
             _simTime.Text = Formatting.TimeOfDay(s.SimTimeOfDaySec);
             _localTime.Text = DateTime.Now.ToString("HH:mm:ss", inv);
             _sim.Text = (s.SimName + "  " + s.TrackName).Trim().ToUpperInvariant();
+
+            // Incidents are iRacing only; in a team race the team total matters for the limit.
+            _incidentsItem.Visibility = s.PlayerIncidents == null ? Visibility.Collapsed : Visibility.Visible;
+            _incidents.Text = s.PlayerIncidents == null ? "—"
+                : s.TeamIncidents is int team && team != s.PlayerIncidents
+                    ? s.PlayerIncidents.Value.ToString(inv) + "x  T " + team.ToString(inv) + "x"
+                    : s.PlayerIncidents.Value.ToString(inv) + "x";
+
+            ShowFlag(s.Flag);
+            _map.Update(s, _mirrorMap());
 
             _lapsLeft.Text = s.FuelLapsRemaining?.ToString("0.0", inv) ?? "—";
             _lapsToGo.Text = s.LapsToGo?.ToString("0.0", inv) ?? "—";
             _fuel.Text = Formatting.Liters(s.FuelLiters);
             _perLap.Text = Formatting.Liters(s.FuelPerLap);
-            _toAdd.Text = Formatting.Liters(s.FuelToAddToFinish, signed: true);
+            _addNow.Text = s.FuelAddNow != null ? Formatting.Liters(s.FuelAddNow, signed: true) : Formatting.Liters(s.FuelToAddToFinish, signed: true);
+            _stops.Text = s.StopsToFinish?.ToString(inv) ?? "—";
+            _stintLaps.Text = s.FullTankLaps?.ToString("0.0", inv) ?? "—";
+            _window.Text = s.PitWindowOpenLap is int open && s.PitWindowCloseLap is int close
+                ? (open > close ? "—" : "L" + open.ToString(inv) + "–" + close.ToString(inv))
+                : s.StopsToFinish == 0 ? "NO STOP" : "—";
+            _window.Foreground = s.PitWindowOpenLap is int o && o <= s.PlayerLap ? Theme.FlagGreen : Theme.Text;
             _toFinish.Text = Formatting.Liters(s.FuelToFinish);
+            _totalToAdd.Text = Formatting.Liters(s.FuelToAddToFinish, signed: true);
 
             _rows.Children.Clear();
             foreach (var row in s.Rows) _rows.Children.Add(BuildRow(row));
+        }
+
+        private void ShowFlag(FlagState flag)
+        {
+            Brush back, ink;
+            string text;
+            switch (flag)
+            {
+                case FlagState.Green: back = Theme.FlagGreen; ink = Theme.Background; text = "GREEN"; break;
+                case FlagState.Blue: back = Theme.FlagBlue; ink = Theme.FlagWhite; text = "BLUE"; break;
+                case FlagState.White: back = Theme.FlagWhite; ink = Theme.Background; text = "WHITE"; break;
+                case FlagState.Yellow: back = Theme.FlagYellow; ink = Theme.Background; text = "YELLOW"; break;
+                case FlagState.Debris: back = Theme.FlagYellow; ink = Theme.FlagRed; text = "DEBRIS"; break;
+                case FlagState.FullCourseYellow: back = Theme.FlagYellow; ink = Theme.Background; text = "FCY / CAUTION"; break;
+                case FlagState.Black: back = Theme.FlagBlack; ink = Theme.FlagWhite; text = "BLACK"; break;
+                case FlagState.Red: back = Theme.FlagRed; ink = Theme.FlagWhite; text = "RED"; break;
+                case FlagState.Checkered: back = Theme.FlagWhite; ink = Theme.Background; text = "CHEQUERED"; break;
+                default: back = Brushes.Transparent; ink = Theme.Dim; text = "NO FLAG"; break;
+            }
+
+            _flag.Background = back;
+            _flag.BorderBrush = flag == FlagState.Black ? Theme.FlagWhite : Theme.Rule;
+            _flag.BorderThickness = new Thickness(1, 0, 0, 0);
+            _flagText.Foreground = ink;
+            _flagText.Text = text;
         }
 
         private static UIElement BuildRow(TimingRow r)
@@ -258,7 +349,8 @@ namespace BoxBox.Plugin.UI
             var g = RowGrid();
             Add(g, 0, Theme.Number(r.ClassPosition > 0 ? r.ClassPosition.ToString(inv) : "—", 22, ink));
             Add(g, 1, Theme.Number(r.Number, 20, dim));
-            Add(g, 2, TyreBadge(r.Tyre, me));
+            Add(g, 2, TyreBadge(r.Tyre, r.TyreLetter, me));
+            Add(g, 3, new TextBlock { Text = r.Make.ToUpperInvariant(), FontFamily = Theme.Labels, FontWeight = FontWeights.SemiBold, FontSize = 17, Foreground = dim, TextTrimming = TextTrimming.CharacterEllipsis });
 
             var team = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             if (r.InPitLane)
@@ -273,23 +365,23 @@ namespace BoxBox.Plugin.UI
             }
 
             team.Children.Add(new TextBlock { Text = r.TeamName, FontSize = 18, Foreground = ink, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
-            Add(g, 3, team);
+            Add(g, 4, team);
 
-            Add(g, 4, Theme.Number(r.GapText, 20, ink, TextAlignment.Right));
+            Add(g, 5, Theme.Number(r.GapText, 20, ink, TextAlignment.Right));
             var intColor = me ? ink
                 : r.IntervalTrend == IntervalTrend.Closing ? Theme.Closing
                 : r.IntervalTrend == IntervalTrend.Opening ? Theme.Opening
                 : ink;
-            Add(g, 5, Theme.Number(r.IntervalText, 20, intColor, TextAlignment.Right));
+            Add(g, 6, Theme.Number(r.IntervalText, 20, intColor, TextAlignment.Right));
 
             var last = r.InPitLane && r.PitElapsedSec != null
                 ? Theme.Number("PIT " + r.PitElapsedSec.Value.ToString("0.0", inv) + "s", 20, Theme.Pit, TextAlignment.Right)
                 : Theme.Number(r.LastLapText, 20, ink, TextAlignment.Right);
-            Add(g, 6, last);
+            Add(g, 7, last);
 
             var bestColor = me ? ink : r.IsClassBest ? Theme.OverallBest : ink;
-            Add(g, 7, Theme.Number(r.BestLapText, 20, bestColor, TextAlignment.Right));
-            Add(g, 8, Theme.Number(r.PitText, 20, dim, TextAlignment.Right));
+            Add(g, 8, Theme.Number(r.BestLapText, 20, bestColor, TextAlignment.Right));
+            Add(g, 9, Theme.Number(r.PitText, 20, dim, TextAlignment.Right));
 
             return new Border
             {
@@ -301,7 +393,7 @@ namespace BoxBox.Plugin.UI
             };
         }
 
-        private static UIElement TyreBadge(TyreType tyre, bool me)
+        private static UIElement TyreBadge(TyreType tyre, string letter, bool me)
         {
             if (tyre == TyreType.Unknown) return new TextBlock();
             var wet = tyre == TyreType.Wet;
@@ -315,7 +407,7 @@ namespace BoxBox.Plugin.UI
                 BorderThickness = new Thickness(1),
                 Child = new TextBlock
                 {
-                    Text = wet ? "W" : "D",
+                    Text = string.IsNullOrEmpty(letter) ? (wet ? "W" : "D") : letter,
                     FontFamily = Theme.Labels,
                     FontWeight = FontWeights.Bold,
                     FontSize = 17,

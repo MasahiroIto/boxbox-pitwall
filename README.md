@@ -4,16 +4,17 @@
 
 BoxBox is a pitwall for **iRacing** and **Le Mans Ultimate (LMU)**. It runs as a [SimHub](https://www.simhubdash.com/) plugin and opens a full-screen race strategy and timing screen on a PC sub-monitor (designed for 1920×1080). It is built for my own use, but anyone is welcome to try it.
 
-> **Status: early version.** Only fuel and the timing table work so far, and it has not yet been tested in a real SimHub session. See [Known limitations](#known-limitations).
+> **Status: early version.** Tested with iRacing in a real SimHub install. LMU support has not been tried in a session yet. See [Known limitations](#known-limitations).
 
 ## Features
 
-- **Fuel**: average use over the last 5 laps, laps remaining, fuel needed to the finish and how much to add. Laps through the pit lane and outlier laps are left out of the average.
-- **Timing table**: position in your class, gap, interval to the car ahead (blue when closing, orange when growing), last and best lap, pit stop count and the last pit lane time. Cars in the pits show "IN PIT" with elapsed seconds.
-- **Header**: time remaining, lap count and local time.
-- **SimHub properties**: values such as `Fuel.LapsRemaining`, `Fuel.ToAddToFinish` and `Timing.Ahead.Interval` are published under the BoxBox plugin, so a wheel DDU built in Dash Studio can use them too.
+- **Fuel and stints**: average use over the last 5 laps, laps remaining and fuel to the finish. The plan respects the tank size, so it works for endurance races: fuel to add if you pit now (capped at the tank), stops still needed, laps on a full tank, and the pit window (the laps at whose end you can box and still finish with the remaining stops). Laps through the pit lane and outlier laps are left out of the average. Laps to go use the median of recent clean laps, and lap-limited races count laps.
+- **Timing table**: position in your class, car number, tyre (D = dry, W = wet), manufacturer, gap, interval to the car ahead (blue when closing, orange when growing), last and best lap, pit stop count and the last pit lane time. Cars in the pits show "IN PIT" with elapsed seconds.
+- **Track map**: every car as a dot on the track outline (you in yellow, your class in white, other classes in grey, cars in the pit lane in cyan). The outline comes from SimHub's own map records when it has one, so it shows without driving. Otherwise BoxBox records your first clean lap and saves it.
+- **Header**: time remaining, lap (and total laps in lap races), incident count (iRacing; team total in team races), sim time of day (iRacing), local time and the current flag.
+- **SimHub properties**: values such as `Fuel.LapsRemaining`, `Fuel.AddNow`, `Fuel.StopsToFinish`, `Fuel.PitWindowOpenLap`, `Incidents.Player` and `Timing.Ahead.Interval` are published under the BoxBox plugin, so a wheel DDU built in Dash Studio can use them too.
 
-Planned next: track map, tyre compound, sim time and LMU Virtual Energy.
+Planned next: LMU Virtual Energy.
 
 ## Supported games
 
@@ -66,11 +67,11 @@ The settings screen is currently in Japanese only.
 
 ## Known limitations
 
-- **Not yet tested in real SimHub.** The plugin was type-checked against stub SimHub APIs only. If the build fails, compare with the `PluginSdk` sample that ships with SimHub.
-- **SimHub field names** such as `GaptoClassLeader`, `IsCarInPitLane` and `PositionInClass` are based on documentation. The plugin looks fields up by name, so a missing one will not crash it; SimHub's log shows `BoxBox: SimHub field not found: ...` once.
-- **Fuel to finish** is an estimate for timed races, based on time remaining and your recent lap times.
-- **Track map (planned, iRacing):** iRacing does not provide a track outline, so the map will only appear after the first lap has been recorded.
-- **Tyre compound (planned, LMU):** it is not yet confirmed whether LMU exposes the tyre compound of other cars.
+- **LMU not yet tried in a session.** Field names were checked against the installed SimHub's `GameReaderCommon.dll` and iRacing was tested live. Fields are looked up by name, so a missing one will not crash the plugin; SimHub's log shows `BoxBox: SimHub field not found: ...` once.
+- **Fuel to finish** in a timed race is an estimate from the time remaining and your typical lap time.
+- **Track map:** the outline is taken from BoxBox's saved maps (`PluginsData\BoxBox\TrackMaps`), then from SimHub's map records (`PluginsData\<game>\MapRecords`). Without either, it appears after your first clean lap. If it comes out mirrored, tick "mirror the track map" on the BoxBox settings page.
+- **Tyres in iRacing** are read from iRacing's shared memory, because SimHub turns iRacing's compound index into letters that do not say dry or wet. A car whose compound is not known yet shows no badge.
+- **Incident limit:** the incident count is shown, but not the session's incident limit.
 
 ## Project layout
 

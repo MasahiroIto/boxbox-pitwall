@@ -19,6 +19,9 @@ namespace BoxBox.Plugin
 
         /// <summary>Laps used for the fuel average.</summary>
         public int FuelWindowLaps { get; set; } = 5;
+
+        /// <summary>Flip the track map left to right, for sims whose axes come out mirrored.</summary>
+        public bool MirrorMap { get; set; }
     }
 
     [PluginDescription("BoxBox: pitwall for iRacing and Le Mans Ultimate")]
@@ -27,6 +30,9 @@ namespace BoxBox.Plugin
     public class BoxBoxPlugin : IPlugin, IDataPlugin, IWPFSettingsV2
     {
         private SimHubAdapter? _adapter;
+        private TrackMapStore? _maps;
+        private string _mapKey = "";
+        private bool _mapSaved;
         private PitwallEngine _engine = new PitwallEngine();
         private volatile PitwallState _state = PitwallState.Empty;
         private PitwallWindow? _window;
@@ -47,13 +53,20 @@ namespace BoxBox.Plugin
             SimHub.Logging.Current.Info("BoxBox: starting");
             Settings = this.ReadCommonSettings<BoxBoxSettings>("GeneralSettings", () => new BoxBoxSettings());
             _engine = new PitwallEngine(Settings.FuelWindowLaps);
-            _adapter = new SimHubAdapter(msg => SimHub.Logging.Current.Info(msg));
+            _adapter = new SimHubAdapter(msg => SimHub.Logging.Current.Info(msg), name => pluginManager.GetPropertyValue(name));
+            _maps = new TrackMapStore(msg => SimHub.Logging.Current.Info(msg));
 
             // Properties for Dash Studio (for example a wheel DDU).
             this.AttachDelegate(name: "Fuel.LapsRemaining", valueProvider: () => _state.FuelLapsRemaining);
             this.AttachDelegate(name: "Fuel.PerLap", valueProvider: () => _state.FuelPerLap);
             this.AttachDelegate(name: "Fuel.ToAddToFinish", valueProvider: () => _state.FuelToAddToFinish);
             this.AttachDelegate(name: "Fuel.ToFinish", valueProvider: () => _state.FuelToFinish);
+            this.AttachDelegate(name: "Fuel.AddNow", valueProvider: () => _state.FuelAddNow);
+            this.AttachDelegate(name: "Fuel.StopsToFinish", valueProvider: () => _state.StopsToFinish);
+            this.AttachDelegate(name: "Fuel.PitWindowOpenLap", valueProvider: () => _state.PitWindowOpenLap);
+            this.AttachDelegate(name: "Fuel.PitWindowCloseLap", valueProvider: () => _state.PitWindowCloseLap);
+            this.AttachDelegate(name: "Incidents.Player", valueProvider: () => _state.PlayerIncidents);
+            this.AttachDelegate(name: "Incidents.Team", valueProvider: () => _state.TeamIncidents);
             this.AttachDelegate(name: "Race.LapsToGo", valueProvider: () => _state.LapsToGo);
             this.AttachDelegate(name: "Timing.Ahead.Interval", valueProvider: () => IntervalAround(-1));
             this.AttachDelegate(name: "Timing.Behind.Interval", valueProvider: () => IntervalAround(+1));
@@ -67,13 +80,39 @@ namespace BoxBox.Plugin
 
             try
             {
-                var snapshot = _adapter.Convert(data.NewData);
+                var snapshot = _adapter.Convert(data, data.NewData);
                 _state = _engine.Update(snapshot);
+                SyncTrackMap(snapshot);
             }
             catch (Exception ex)
             {
                 // Never take SimHub down with us; log and keep the last good state.
                 SimHub.Logging.Current.Error("BoxBox: update failed", ex);
+            }
+        }
+
+        /// <summary>
+        /// When the track changes, load an outline: BoxBox's own saved one first, then SimHub's
+        /// map record. Without either, the engine learns one from the player's first clean lap
+        /// and it is saved once.
+        /// </summary>
+        private void SyncTrackMap(BoxBox.Core.Model.SessionSnapshot s)
+        {
+            if (_maps == null) return;
+            var key = _engine.SessionKey;
+            if (key != _mapKey)
+            {
+                _mapKey = key;
+                _mapSaved = false;
+                var saved = _maps.Load(key);
+                if (saved != null) _engine.Map.Load(saved);
+                else _maps.LoadFromSimHub(_engine.Map, s.SimName, new[] { s.TrackId, s.TrackName });
+            }
+
+            if (!_mapSaved && _engine.Map.RecordedNow)
+            {
+                _mapSaved = true;
+                _maps.Save(key, _engine.Map.Points);
             }
         }
 
@@ -96,7 +135,7 @@ namespace BoxBox.Plugin
                 return;
             }
 
-            _window = new PitwallWindow(() => _state);
+            _window = new PitwallWindow(() => _state, () => Settings.MirrorMap);
             _window.Closed += (s, e) => _window = null;
             _window.Show();
             _window.PlaceOnMonitor(Settings.MonitorIndex);
