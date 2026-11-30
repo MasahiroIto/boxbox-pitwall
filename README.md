@@ -1,57 +1,93 @@
 # BoxBox
 
-iRacing と Le Mans Ultimate (LMU) で使う、自分用のピットウォールです。SimHub のプラグインとして動き、PC のサブモニターに全画面のピットウォールを出します。
+[日本語](README.ja.md) | **English**
 
-> いまは最小版です。燃費とタイミング表だけが動きます。実際の SimHub ではまだ動作を確認していません(下の「未確認の点」を参照)。
+BoxBox is a pitwall for **iRacing** and **Le Mans Ultimate (LMU)**. It runs as a [SimHub](https://www.simhubdash.com/) plugin and opens a full-screen race strategy and timing screen on a PC sub-monitor (designed for 1920×1080). It is built for my own use, but anyone is welcome to try it.
 
-## できること(最小版)
+> **Status: early version.** Only fuel and the timing table work so far, and it has not yet been tested in a real SimHub session. See [Known limitations](#known-limitations).
 
-- **燃費**: 直近5周の平均消費、残り周回、ゴールまでに必要な燃料と追加量。ピットレーンを通った周と、大きく外れた周は平均から除きます。
-- **タイミング表**: 自分のクラスの順位、ギャップ、前の車との差(縮まっていれば青、開いていれば橙)、Last / Best、ピット回数と前回のピットレーン時間。ピット中の車は「IN PIT」と経過秒数を出します。
-- **ヘッダー**: 残り時間、周回、ローカル時刻。
-- **SimHub プロパティ**: `BoxBox.Fuel.LapsRemaining` などを公開するので、ハンドルの DDU からも使えます。
+## Features
 
-コースマップ、タイヤ種類、Sim time、LMU の Virtual Energy は次の段階で追加します。
+- **Fuel**: average use over the last 5 laps, laps remaining, fuel needed to the finish and how much to add. Laps through the pit lane and outlier laps are left out of the average.
+- **Timing table**: position in your class, gap, interval to the car ahead (blue when closing, orange when growing), last and best lap, pit stop count and the last pit lane time. Cars in the pits show "IN PIT" with elapsed seconds.
+- **Header**: time remaining, lap count and local time.
+- **SimHub properties**: values such as `Fuel.LapsRemaining`, `Fuel.ToAddToFinish` and `Timing.Ahead.Interval` are published under the BoxBox plugin, so a wheel DDU built in Dash Studio can use them too.
 
-## 構成
+Planned next: track map, tyre compound, sim time and LMU Virtual Energy.
 
-| フォルダ | 中身 |
+## Supported games
+
+| Game | Status |
 | --- | --- |
-| `src/BoxBox.Core` | シムに依存しない計算部分(燃費、タイミング表、ピット計測)。netstandard2.0 |
-| `src/BoxBox.Plugin` | SimHub プラグインと、サブモニター用の WPF 画面。.NET Framework 4.8 |
-| `tests/BoxBox.Core.Tests` | `BoxBox.Core` のテスト(xUnit) |
+| iRacing | Supported (via SimHub's game data) |
+| Le Mans Ultimate | Supported (via SimHub's game data) |
 
-データは SimHub が正規化したゲームデータ(`StatusDataBase` と `Opponents`)から読むので、iRacing と LMU で同じコードを使います。
+BoxBox reads SimHub's normalized game data (`StatusDataBase` and `Opponents`), so the same code serves both games.
 
-## ビルドとインストール(Windows)
+## Requirements
 
-必要なもの: SimHub、.NET SDK 8 以降(Visual Studio 2022 でも可)。
+- Windows 10 or 11
+- [SimHub](https://www.simhubdash.com/) (the plugin targets .NET Framework 4.8, which SimHub already uses)
+- A second monitor for the pitwall screen (recommended)
+- To build from source: .NET SDK 8 or later, or Visual Studio 2022
+
+## Install
+
+### From GitHub Releases
+
+1. Download the latest release from the [Releases page](https://github.com/MasahiroIto/boxbox-pitwall/releases).
+2. Close SimHub.
+3. Copy `BoxBox.Plugin.dll` and `BoxBox.Core.dll` into the SimHub install folder (the folder that holds `SimHubWPF.exe`, by default `C:\Program Files (x86)\SimHub\`). Windows may ask for administrator permission.
+4. If Windows blocks the downloaded files, right-click each DLL, open **Properties** and tick **Unblock**.
+5. Start SimHub and allow the plugin when it asks.
+
+### Build from source
 
 ```powershell
-# SimHub が既定の場所以外にあるときだけ
+git clone https://github.com/MasahiroIto/boxbox-pitwall.git
+cd boxbox-pitwall
+
+# Only if SimHub is not in C:\Program Files (x86)\SimHub\
 $env:SIMHUB_INSTALL_PATH = "D:\SimHub\"
 
 dotnet build src/BoxBox.Plugin -c Release -p:DeployToSimHub=true
 ```
 
-`DeployToSimHub=true` を付けると、`BoxBox.Plugin.dll` と `BoxBox.Core.dll` を SimHub のフォルダにコピーします。コピー先に書き込むため、SimHub を閉じてから実行してください。管理者権限が必要な場合があります。
+The build references the DLLs of your installed SimHub. `DeployToSimHub=true` copies `BoxBox.Plugin.dll` and `BoxBox.Core.dll` into the SimHub folder after the build. Close SimHub first, and run the shell as administrator if the folder is write-protected.
 
-SimHub を起動して、プラグインの有効化を求められたら許可します。左メニューの「BoxBox」で表示するモニターを選び、「ピットウォールを開く」を押します。画面は Esc で閉じられます。
+## Usage
 
-## テスト
+1. Start SimHub and pick **BoxBox** in the left menu.
+2. Choose the monitor to show the pitwall on.
+3. Press **Open pitwall** (「ピットウォールを開く」). Tick **Open when SimHub starts** to open it automatically next time.
+4. Start iRacing or LMU and drive. Press **Esc** on the pitwall screen to close it.
+
+The settings screen is currently in Japanese only.
+
+## Known limitations
+
+- **Not yet tested in real SimHub.** The plugin was type-checked against stub SimHub APIs only. If the build fails, compare with the `PluginSdk` sample that ships with SimHub.
+- **SimHub field names** such as `GaptoClassLeader`, `IsCarInPitLane` and `PositionInClass` are based on documentation. The plugin looks fields up by name, so a missing one will not crash it; SimHub's log shows `BoxBox: SimHub field not found: ...` once.
+- **Fuel to finish** is an estimate for timed races, based on time remaining and your recent lap times.
+- **Track map (planned, iRacing):** iRacing does not provide a track outline, so the map will only appear after the first lap has been recorded.
+- **Tyre compound (planned, LMU):** it is not yet confirmed whether LMU exposes the tyre compound of other cars.
+
+## Project layout
+
+| Folder | Contents |
+| --- | --- |
+| `src/BoxBox.Core` | Game-independent logic: fuel, timing table, pit tracking (netstandard2.0) |
+| `src/BoxBox.Plugin` | SimHub plugin and the WPF pitwall window (.NET Framework 4.8) |
+| `tests/BoxBox.Core.Tests` | xUnit tests for `BoxBox.Core` |
+
+## Tests
 
 ```bash
 dotnet test tests/BoxBox.Core.Tests
 ```
 
-GitHub Actions でも push ごとに同じテストを実行します。プラグインは SimHub の DLL が必要なので、CI ではビルドしません。
+GitHub Actions runs the same tests on every push. The plugin needs SimHub's DLLs, so CI does not build it.
 
-## 未確認の点
+## License
 
-- SimHub のフィールド名(`GaptoClassLeader`、`IsCarInPitLane`、`PositionInClass` など)は、資料をもとにした推測です。プラグインは名前でフィールドを探すので、見つからないフィールドがあっても落ちません。SimHub のログに `BoxBox: SimHub field not found: ...` と1回だけ出ます。
-- プラグインは、SimHub の API を真似た仮のスタブに対して型チェックしただけです。実際の SimHub の DLL ではまだビルドしていません。ビルドエラーが出たら、SimHub 同梱の `PluginSdk` サンプルと見比べてください。
-- 燃費の「ゴールまで」は時間制レースの目安です。残り時間と自分の直近のラップタイムから、残り周回を見積もっています。
-
-## ライセンス
-
-MIT
+[MIT](LICENSE) © 2026 Masahiro
