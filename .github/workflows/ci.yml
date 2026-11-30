@@ -1,0 +1,17 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  core:
+    # The SimHub plugin needs SimHub's own DLLs, so CI checks the sim-independent core only.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Test BoxBox.Core
+        run: dotnet test tests/BoxBox.Core.Tests/BoxBox.Core.Tests.csproj --configuration Release

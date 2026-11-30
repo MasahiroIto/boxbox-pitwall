@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    SimHub plugin. Builds on Windows only, against the DLLs of an installed SimHub.
+    Set SIMHUB_INSTALL_PATH if SimHub is not in the default folder.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>BoxBox.Plugin</RootNamespace>
+    <AssemblyName>BoxBox.Plugin</AssemblyName>
+    <SimHubDir Condition="'$(SIMHUB_INSTALL_PATH)' != ''">$(SIMHUB_INSTALL_PATH)</SimHubDir>
+    <SimHubDir Condition="'$(SimHubDir)' == ''">C:\Program Files (x86)\SimHub\</SimHubDir>
+    <SimHubDir Condition="!HasTrailingSlash('$(SimHubDir)')">$(SimHubDir)\</SimHubDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Lets `dotnet build` find .NET Framework 4.8 without Visual Studio installed. -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <ProjectReference Include="..\BoxBox.Core\BoxBox.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The UI is built in code (no XAML), so plain framework references are enough. -->
+    <Reference Include="PresentationFramework" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Supplied by SimHub at runtime, so never copied to the output. -->
+    <Reference Include="SimHub.Plugins">
+      <HintPath>$(SimHubDir)SimHub.Plugins.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="GameReaderCommon">
+      <HintPath>$(SimHubDir)GameReaderCommon.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SimHub.Logging">
+      <HintPath>$(SimHubDir)SimHub.Logging.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Copy the plugin next to SimHubWPF.exe after a build: dotnet build -p:DeployToSimHub=true -->
+  <Target Name="DeployToSimHub" AfterTargets="Build" Condition="'$(DeployToSimHub)' == 'true'">
+    <Copy SourceFiles="$(TargetDir)BoxBox.Plugin.dll;$(TargetDir)BoxBox.Core.dll" DestinationFolder="$(SimHubDir)" />
+  </Target>
+
+</Project>
