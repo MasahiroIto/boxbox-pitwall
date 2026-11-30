@@ -66,7 +66,7 @@ jobs:
           Get-ChildItem -Filter 'README*.md' | Copy-Item -Destination $stage
           # Fail loudly if a SimHub DLL ever slips into the package.
           if (Get-ChildItem $stage -Filter 'SimHub*.dll') { throw 'SimHub DLLs must not be shipped' }
-          if (Get-ChildItem $stage -Filter 'GameReaderCommon.dll') { throw 'SimHub DLLs must not be shipped' }
+          if (Get-ChildItem $stage -Include 'GameReaderCommon.dll','log4net.dll' -Recurse) { throw 'SimHub DLLs must not be shipped' }
           Compress-Archive -Path "$stage/*" -DestinationPath "$name.zip"
           Get-ChildItem $stage | ForEach-Object { Write-Host "  $($_.Name)" }
           "zip=$name.zip" >> $env:GITHUB_OUTPUT

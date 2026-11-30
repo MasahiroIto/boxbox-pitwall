@@ -32,7 +32,7 @@ Write-Host "Setup exit code: $($proc.ExitCode)"
 # The installer may start SimHub at the end; we only need its files.
 Get-Process -Name 'SimHubWPF' -ErrorAction SilentlyContinue | Stop-Process -Force
 
-foreach ($dll in 'SimHub.Plugins.dll', 'GameReaderCommon.dll', 'SimHub.Logging.dll') {
+foreach ($dll in 'SimHub.Plugins.dll', 'GameReaderCommon.dll', 'SimHub.Logging.dll', 'log4net.dll') {
     if (-not (Test-Path (Join-Path $InstallDir $dll))) { throw "$dll not found in $InstallDir" }
 }
 "version=$tag" >> $env:GITHUB_OUTPUT

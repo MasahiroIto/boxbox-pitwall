@@ -44,6 +44,11 @@
       <HintPath>$(SimHubDir)SimHub.Logging.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- SimHub.Logging.Current returns log4net's ILog. -->
+    <Reference Include="log4net">
+      <HintPath>$(SimHubDir)log4net.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
   <!-- Copy the plugin next to SimHubWPF.exe after a build: dotnet build -p:DeployToSimHub=true -->
