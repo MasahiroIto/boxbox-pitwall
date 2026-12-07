@@ -21,6 +21,12 @@ namespace BoxBox.Core.Timing
         /// <summary>Car manufacturer, for example "Ferrari".</summary>
         public string Make { get; set; } = "";
 
+        /// <summary>Class colour as the sim gives it, empty when unknown.</summary>
+        public string ClassColor { get; set; } = "";
+
+        /// <summary>True when the last lap is the car's best lap (shown in green, like broadcast timing).</summary>
+        public bool IsPersonalBestLast { get; set; }
+
         public string GapText { get; set; } = "";
         public string IntervalText { get; set; } = "";
         public double? IntervalSec { get; set; }
@@ -101,6 +107,8 @@ namespace BoxBox.Core.Timing
                     Tyre = car.Tyre != TyreType.Unknown ? car.Tyre : CarInfo.TyreTypeOf(car.TyreCompound),
                     TyreLetter = CarInfo.TyreLetter(car.TyreCompound),
                     Make = CarInfo.Make(car.CarName),
+                    ClassColor = car.ClassColor,
+                    IsPersonalBestLast = car.LastLapSec > 0 && car.BestLapSec > 0 && Math.Abs(car.LastLapSec!.Value - car.BestLapSec!.Value) < 0.0005,
                     LastLapText = Formatting.LapTime(car.LastLapSec),
                     BestLapText = Formatting.LapTime(car.BestLapSec),
                     IsClassBest = car.BestLapSec > 0 && !double.IsNaN(classBest) && Math.Abs(car.BestLapSec!.Value - classBest) < 0.0005,

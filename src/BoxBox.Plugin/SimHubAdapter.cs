@@ -171,6 +171,7 @@ namespace BoxBox.Plugin
                 TyreCompound = compound,
                 Tyre = Core.Model.CarInfo.TyreTypeOf(compound),
                 CarName = carName,
+                ClassColor = Str(o, "CarClassColor"),
             };
         }
 

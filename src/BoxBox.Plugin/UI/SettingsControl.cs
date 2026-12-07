@@ -64,6 +64,29 @@ namespace BoxBox.Plugin.UI
             };
             panel.Children.Add(mirror);
 
+            // Pit loss for the pit exit prediction, until BoxBox has measured one of your stops.
+            var lossRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+            lossRow.Children.Add(new TextBlock { Text = "ピットロス(秒)の初期値", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+            var loss = new TextBox { Width = 70, Text = plugin.Settings.PitLossSec.ToString("0.#", CultureInfo.InvariantCulture) };
+            loss.LostFocus += (s, e) =>
+            {
+                if (double.TryParse(loss.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0 && v < 600)
+                {
+                    plugin.Settings.PitLossSec = v;
+                    plugin.SaveSettings();
+                }
+
+                loss.Text = plugin.Settings.PitLossSec.ToString("0.#", CultureInfo.InvariantCulture);
+            };
+            lossRow.Children.Add(loss);
+            lossRow.Children.Add(new TextBlock
+            {
+                Text = "ピットアウト順位の予測に使います。自分がピットに入ると、実測値に置き換わります。",
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(10, 0, 0, 0),
+            });
+            panel.Children.Add(lossRow);
+
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 16, 0, 0) };
             var open = new Button { Content = "ピットウォールを開く", Padding = new Thickness(16, 6, 16, 6) };
             open.Click += (s, e) => plugin.OpenWindow();
