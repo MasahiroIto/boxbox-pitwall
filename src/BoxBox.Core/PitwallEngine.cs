@@ -17,6 +17,9 @@ namespace BoxBox.Core
         public bool IsPlayer { get; internal set; }
         public bool SameClass { get; internal set; }
         public bool InPitLane { get; internal set; }
+
+        /// <summary>Class colour as the sim gives it, empty when unknown.</summary>
+        public string ClassColor { get; internal set; } = "";
     }
 
     /// <summary>What the pitwall screen shows after one update. Never changed once built.</summary>
@@ -62,6 +65,12 @@ namespace BoxBox.Core
         public IReadOnlyList<MapPoint> TrackOutline { get; internal set; } = new List<MapPoint>();
         public IReadOnlyList<MapCar> MapCars { get; internal set; } = new List<MapCar>();
 
+        /// <summary>Where the player would rejoin after a stop now; null until a lap time is known.</summary>
+        public PitExitPrediction? PitExit { get; internal set; }
+
+        /// <summary>Map position of the pit exit prediction.</summary>
+        public MapCar? PitExitMarker { get; internal set; }
+
         /// <summary>Progress (0..1) of the lap that is being recorded for the map, while no map is ready.</summary>
         public double MapRecordingProgress { get; internal set; }
     }
@@ -74,6 +83,7 @@ namespace BoxBox.Core
     {
         private readonly FuelCalculator _fuel;
         private readonly LapTimeTracker _lapTimes = new LapTimeTracker();
+        private readonly PitLossLearner _pitLoss = new PitLossLearner();
         private readonly TimingBoard _timing = new TimingBoard();
         private string _sessionKey = "";
 
@@ -84,6 +94,9 @@ namespace BoxBox.Core
 
         /// <summary>Track outline for the current track. The plugin loads and saves it.</summary>
         public TrackMap Map { get; } = new TrackMap();
+
+        /// <summary>Pit loss in seconds used until the player has stopped once in this session.</summary>
+        public double DefaultPitLossSec { get; set; } = 60;
 
         /// <summary>Key of the current session (sim and track); changes when the track changes.</summary>
         public string SessionKey => _sessionKey;
@@ -97,6 +110,7 @@ namespace BoxBox.Core
                 _sessionKey = key;
                 _fuel.Reset();
                 _lapTimes.Reset();
+                _pitLoss.Reset();
                 _timing.Reset();
                 Map.Reset();
             }
@@ -105,6 +119,7 @@ namespace BoxBox.Core
             var rows = _timing.Update(s);
 
             var player = s.Cars.FirstOrDefault(c => c.IsPlayer);
+            _pitLoss.Update(player?.LastLapSec, s.PlayerInPitLane, _lapTimes.Typical);
             _lapTimes.Update(player?.LastLapSec, s.PlayerInPitLane);
 
             if (player?.LapDistPct is double pct && s.PlayerMapX is double mx && s.PlayerMapY is double my)
@@ -113,6 +128,7 @@ namespace BoxBox.Core
             }
 
             var lapTime = _lapTimes.Typical ?? player?.LastLapSec ?? player?.BestLapSec;
+            var pitExit = Timing.PitExit.Predict(s.Cars, _pitLoss.LossSec ?? DefaultPitLossSec, lapTime, _pitLoss.LossSec != null);
             var fraction = player?.LapDistPct ?? 0;
             var lapsToGo = EstimateLapsToGo(s, lapTime, fraction);
             var plan = StintPlan.Build(s.PlayerFuelLiters, _fuel.AveragePerLap, lapsToGo, s.TankCapacityLiters);
@@ -150,6 +166,10 @@ namespace BoxBox.Core
                 TrackOutline = Map.Points,
                 MapCars = BuildMapCars(s, player),
                 MapRecordingProgress = Map.RecordingProgress,
+                PitExit = pitExit,
+                PitExitMarker = pitExit?.MapPct is double exitPct && Map.PointAt(exitPct) is MapPoint exitPoint
+                    ? new MapCar { X = exitPoint.X, Y = exitPoint.Y, IsPlayer = true }
+                    : null,
             };
         }
 
@@ -188,6 +208,7 @@ namespace BoxBox.Core
                     IsPlayer = car.IsPlayer,
                     SameClass = player != null && car.ClassName == player.ClassName,
                     InPitLane = car.InPitLane,
+                    ClassColor = car.ClassColor,
                 });
             }
 

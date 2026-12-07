@@ -10,9 +10,10 @@ BoxBox is a pitwall for **iRacing** and **Le Mans Ultimate (LMU)**. It runs as a
 
 - **Fuel and stints**: average use over the last 5 laps, laps remaining and fuel to the finish. The plan respects the tank size, so it works for endurance races: fuel to add if you pit now (capped at the tank), stops still needed, laps on a full tank, and the pit window (the laps at whose end you can box and still finish with the remaining stops). Laps through the pit lane and outlier laps are left out of the average. Laps to go use the median of recent clean laps, and lap-limited races count laps.
 - **Timing table**: position in your class, car number, tyre (D = dry, W = wet), manufacturer, gap, interval to the car ahead (blue when closing, orange when growing), last and best lap, pit stop count and the last pit lane time. Cars in the pits show "IN PIT" with elapsed seconds.
+- **Pit exit prediction**: the position you would rejoin in if you pitted now, shown as a dashed "PIT EXIT" row in the timing table, on the track map and in the fuel panel, with the cars you would come out behind and ahead of. It uses a pit loss from the settings (60 s by default) until BoxBox has measured one of your own stops.
 - **Track map**: every car as a dot on the track outline (you in yellow, your class in white, other classes in grey, cars in the pit lane in cyan). The outline comes from SimHub's own map records when it has one, so it shows without driving. Otherwise BoxBox records your first clean lap and saves it.
 - **Header**: time remaining, lap (and total laps in lap races), incident count (iRacing; team total in team races), sim time of day (iRacing), local time and the current flag.
-- **SimHub properties**: values such as `Fuel.LapsRemaining`, `Fuel.AddNow`, `Fuel.StopsToFinish`, `Fuel.PitWindowOpenLap`, `Incidents.Player` and `Timing.Ahead.Interval` are published under the BoxBox plugin, so a wheel DDU built in Dash Studio can use them too.
+- **SimHub properties**: values such as `Fuel.LapsRemaining`, `Fuel.AddNow`, `Fuel.StopsToFinish`, `Fuel.PitWindowOpenLap`, `Pit.ExitPosition`, `Incidents.Player` and `Timing.Ahead.Interval` are published under the BoxBox plugin, so a wheel DDU built in Dash Studio can use them too.
 
 Planned next: LMU Virtual Energy.
 

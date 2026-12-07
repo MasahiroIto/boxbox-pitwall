@@ -22,6 +22,9 @@ namespace BoxBox.Plugin
 
         /// <summary>Flip the track map left to right, for sims whose axes come out mirrored.</summary>
         public bool MirrorMap { get; set; }
+
+        /// <summary>Seconds a pit stop costs, used for the pit exit prediction until a stop is measured.</summary>
+        public double PitLossSec { get; set; } = 60;
     }
 
     [PluginDescription("BoxBox: pitwall for iRacing and Le Mans Ultimate")]
@@ -52,7 +55,7 @@ namespace BoxBox.Plugin
         {
             SimHub.Logging.Current.Info("BoxBox: starting");
             Settings = this.ReadCommonSettings<BoxBoxSettings>("GeneralSettings", () => new BoxBoxSettings());
-            _engine = new PitwallEngine(Settings.FuelWindowLaps);
+            _engine = new PitwallEngine(Settings.FuelWindowLaps) { DefaultPitLossSec = Settings.PitLossSec };
             _adapter = new SimHubAdapter(msg => SimHub.Logging.Current.Info(msg), name => pluginManager.GetPropertyValue(name));
             _maps = new TrackMapStore(msg => SimHub.Logging.Current.Info(msg));
 
@@ -65,6 +68,8 @@ namespace BoxBox.Plugin
             this.AttachDelegate(name: "Fuel.StopsToFinish", valueProvider: () => _state.StopsToFinish);
             this.AttachDelegate(name: "Fuel.PitWindowOpenLap", valueProvider: () => _state.PitWindowOpenLap);
             this.AttachDelegate(name: "Fuel.PitWindowCloseLap", valueProvider: () => _state.PitWindowCloseLap);
+            this.AttachDelegate(name: "Pit.ExitPosition", valueProvider: () => _state.PitExit?.ClassPosition);
+            this.AttachDelegate(name: "Pit.LossSec", valueProvider: () => _state.PitExit?.LossSec);
             this.AttachDelegate(name: "Incidents.Player", valueProvider: () => _state.PlayerIncidents);
             this.AttachDelegate(name: "Incidents.Team", valueProvider: () => _state.TeamIncidents);
             this.AttachDelegate(name: "Race.LapsToGo", valueProvider: () => _state.LapsToGo);
@@ -147,7 +152,11 @@ namespace BoxBox.Plugin
             _window = null;
         }
 
-        public void SaveSettings() => this.SaveCommonSettings("GeneralSettings", Settings);
+        public void SaveSettings()
+        {
+            _engine.DefaultPitLossSec = Settings.PitLossSec;
+            this.SaveCommonSettings("GeneralSettings", Settings);
+        }
 
         /// <summary>Interval to the car ahead (-1) or behind (+1) the player, in seconds.</summary>
         private double? IntervalAround(int offset)

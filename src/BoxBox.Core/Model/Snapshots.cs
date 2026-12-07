@@ -47,6 +47,9 @@ namespace BoxBox.Core.Model
         /// <summary>Compound name as the sim gives it ("Hard", "Wet", "Soft"...), empty when unknown.</summary>
         public string TyreCompound { get; set; } = "";
 
+        /// <summary>Class colour from the sim ("#FFDA59", "0xffda59"...), empty when unknown.</summary>
+        public string ClassColor { get; set; } = "";
+
         /// <summary>Car model name, for example "Ferrari 296 GT3".</summary>
         public string CarName { get; set; } = "";
     }
