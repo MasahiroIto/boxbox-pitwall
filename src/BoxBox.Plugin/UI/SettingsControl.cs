@@ -81,7 +81,7 @@ namespace BoxBox.Plugin.UI
             lossRow.Children.Add(loss);
             lossRow.Children.Add(new TextBlock
             {
-                Text = "ピットアウト順位の予測に使います。自分がピットに入ると、実測値に置き換わります。",
+                Text = "まだ測っていないコースで使う値です。自分がピットに入るとロスを測ってコースごとに保存し、次からはその値を使います。",
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(10, 0, 0, 0),
             });

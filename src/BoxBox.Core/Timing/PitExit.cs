@@ -5,6 +5,19 @@ using BoxBox.Core.Model;
 
 namespace BoxBox.Core.Timing
 {
+    /// <summary>Where the pit loss in a prediction came from.</summary>
+    public enum PitLossSource
+    {
+        /// <summary>The value from the settings.</summary>
+        Default,
+
+        /// <summary>Measured on this track in an earlier session.</summary>
+        Saved,
+
+        /// <summary>Measured from the player's stop in this session.</summary>
+        Measured,
+    }
+
     /// <summary>Where the player would rejoin if they pitted now.</summary>
     public sealed class PitExitPrediction
     {
@@ -14,8 +27,8 @@ namespace BoxBox.Core.Timing
         /// <summary>Time lost by the stop that the prediction uses, in seconds.</summary>
         public double LossSec { get; internal set; }
 
-        /// <summary>True when the loss was measured from the player's own stop in this session.</summary>
-        public bool LossLearned { get; internal set; }
+        /// <summary>Where the pit loss came from.</summary>
+        public PitLossSource LossSource { get; internal set; }
 
         public string AheadNumber { get; internal set; } = "";
 
@@ -40,7 +53,7 @@ namespace BoxBox.Core.Timing
         /// <param name="cars">All cars of this update.</param>
         /// <param name="lossSec">Time a stop costs compared with staying out.</param>
         /// <param name="lapTimeSec">Typical lap time, to turn laps into seconds.</param>
-        public static PitExitPrediction? Predict(IReadOnlyList<CarSnapshot> cars, double lossSec, double? lapTimeSec, bool lossLearned)
+        public static PitExitPrediction? Predict(IReadOnlyList<CarSnapshot> cars, double lossSec, double? lapTimeSec, PitLossSource lossSource = PitLossSource.Default)
         {
             var player = cars.FirstOrDefault(c => c.IsPlayer);
             if (player == null || lapTimeSec == null || lapTimeSec <= 0 || lossSec <= 0) return null;
@@ -81,7 +94,7 @@ namespace BoxBox.Core.Timing
             {
                 ClassPosition = position,
                 LossSec = lossSec,
-                LossLearned = lossLearned,
+                LossSource = lossSource,
                 AheadNumber = ahead.Car?.Number ?? "",
                 AheadGapSec = ahead.Car == null ? (double?)null : playerAfter - ahead.Behind,
                 BehindNumber = behind.Car?.Number ?? "",
@@ -106,6 +119,9 @@ namespace BoxBox.Core.Timing
 
         /// <summary>Last measured loss in seconds, or null before the first stop.</summary>
         public double? LossSec { get; private set; }
+
+        /// <summary>Stops measured so far in this session; goes up by one with every new measurement.</summary>
+        public int Measurements { get; private set; }
 
         /// <summary>Feed the player's last lap time, pit lane state and typical clean lap time.</summary>
         public void Update(double? lastLapSec, bool inPitLane, double? typicalLapSec)
@@ -132,7 +148,11 @@ namespace BoxBox.Core.Timing
                 {
                     var loss = _sum - _laps * typical;
                     // Ignore nonsense such as a tow or a drive-through counted twice.
-                    if (loss > 5 && loss < 300) LossSec = loss;
+                    if (loss > 5 && loss < 300)
+                    {
+                        LossSec = loss;
+                        Measurements++;
+                    }
                 }
 
                 _sum = 0;
@@ -149,6 +169,7 @@ namespace BoxBox.Core.Timing
             _sum = 0;
             _laps = 0;
             LossSec = null;
+            Measurements = 0;
         }
     }
 }
