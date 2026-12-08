@@ -36,6 +36,8 @@ namespace BoxBox.Plugin
         private TrackMapStore? _maps;
         private string _mapKey = "";
         private bool _mapSaved;
+        private PitLossStore? _pitLosses;
+        private int _pitLossesSaved;
         private PitwallEngine _engine = new PitwallEngine();
         private volatile PitwallState _state = PitwallState.Empty;
         private PitwallWindow? _window;
@@ -58,6 +60,7 @@ namespace BoxBox.Plugin
             _engine = new PitwallEngine(Settings.FuelWindowLaps) { DefaultPitLossSec = Settings.PitLossSec };
             _adapter = new SimHubAdapter(msg => SimHub.Logging.Current.Info(msg), name => pluginManager.GetPropertyValue(name));
             _maps = new TrackMapStore(msg => SimHub.Logging.Current.Info(msg));
+            _pitLosses = new PitLossStore(msg => SimHub.Logging.Current.Info(msg));
 
             // Properties for Dash Studio (for example a wheel DDU).
             this.AttachDelegate(name: "Fuel.LapsRemaining", valueProvider: () => _state.FuelLapsRemaining);
@@ -88,6 +91,7 @@ namespace BoxBox.Plugin
                 var snapshot = _adapter.Convert(data, data.NewData);
                 _state = _engine.Update(snapshot);
                 SyncTrackMap(snapshot);
+                SyncPitLoss();
             }
             catch (Exception ex)
             {
@@ -118,6 +122,31 @@ namespace BoxBox.Plugin
             {
                 _mapSaved = true;
                 _maps.Save(key, _engine.Map.Points);
+            }
+        }
+
+        /// <summary>
+        /// Give the engine the pit loss remembered for this track, and save every stop measured
+        /// in this session. Runs right after the map sync, which already noticed a track change.
+        /// </summary>
+        private string _pitLossKey = "";
+
+        private void SyncPitLoss()
+        {
+            if (_pitLosses == null) return;
+            var key = _engine.SessionKey;
+            if (key != _pitLossKey)
+            {
+                _pitLossKey = key;
+                _pitLossesSaved = 0;
+                _engine.TrackPitLossSec = _pitLosses.Get(key);
+            }
+
+            if (_engine.PitLossMeasurements > _pitLossesSaved && _engine.MeasuredPitLossSec is double measured)
+            {
+                _pitLossesSaved = _engine.PitLossMeasurements;
+                _pitLosses.Add(key, measured);
+                _engine.TrackPitLossSec = _pitLosses.Get(key);
             }
         }
 

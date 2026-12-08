@@ -513,7 +513,10 @@ namespace BoxBox.Plugin.UI
             _pitExit.Text = exit == null ? "—" : "P" + exit.ClassPosition.ToString(inv);
             _pitExitDetail.Text = exit == null ? "" : ExitNeighbours(exit, inv);
             _pitLoss.Text = exit == null ? "—" : exit.LossSec.ToString("0.0", inv) + "s";
-            _pitLossSource.Text = exit == null ? "" : exit.LossLearned ? "MEASURED" : "DEFAULT";
+            _pitLossSource.Text = exit == null ? ""
+                : exit.LossSource == Core.Timing.PitLossSource.Measured ? "MEASURED"
+                : exit.LossSource == Core.Timing.PitLossSource.Saved ? "SAVED FOR TRACK"
+                : "DEFAULT";
         }
 
         /// <summary>"#27 +2.1 · #59 −3.4": who the player rejoins behind and in front of.</summary>

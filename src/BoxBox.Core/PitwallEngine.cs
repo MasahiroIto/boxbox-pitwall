@@ -98,6 +98,18 @@ namespace BoxBox.Core
         /// <summary>Pit loss in seconds used until the player has stopped once in this session.</summary>
         public double DefaultPitLossSec { get; set; } = 60;
 
+        /// <summary>
+        /// Pit loss remembered for the current track from earlier sessions, or null.
+        /// The plugin sets it when the track changes; it beats the default but not a stop measured now.
+        /// </summary>
+        public double? TrackPitLossSec { get; set; }
+
+        /// <summary>The pit loss measured from the player's last stop in this session, or null.</summary>
+        public double? MeasuredPitLossSec => _pitLoss.LossSec;
+
+        /// <summary>Stops measured in this session; changes whenever a new measurement arrives.</summary>
+        public int PitLossMeasurements => _pitLoss.Measurements;
+
         /// <summary>Key of the current session (sim and track); changes when the track changes.</summary>
         public string SessionKey => _sessionKey;
 
@@ -111,6 +123,7 @@ namespace BoxBox.Core
                 _fuel.Reset();
                 _lapTimes.Reset();
                 _pitLoss.Reset();
+                TrackPitLossSec = null;
                 _timing.Reset();
                 Map.Reset();
             }
@@ -128,7 +141,10 @@ namespace BoxBox.Core
             }
 
             var lapTime = _lapTimes.Typical ?? player?.LastLapSec ?? player?.BestLapSec;
-            var pitExit = Timing.PitExit.Predict(s.Cars, _pitLoss.LossSec ?? DefaultPitLossSec, lapTime, _pitLoss.LossSec != null);
+            var (loss, source) = _pitLoss.LossSec is double measured ? (measured, PitLossSource.Measured)
+                : TrackPitLossSec is double saved ? (saved, PitLossSource.Saved)
+                : (DefaultPitLossSec, PitLossSource.Default);
+            var pitExit = Timing.PitExit.Predict(s.Cars, loss, lapTime, source);
             var fraction = player?.LapDistPct ?? 0;
             var lapsToGo = EstimateLapsToGo(s, lapTime, fraction);
             var plan = StintPlan.Build(s.PlayerFuelLiters, _fuel.AveragePerLap, lapsToGo, s.TankCapacityLiters);
